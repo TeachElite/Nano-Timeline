@@ -1,0 +1,997 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Nano Nagle – The Lady of the Lantern</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@400;700&family=Cinzel:wght@400;600;700&family=IM+Fell+English:ital@0;1&family=Lato:wght@300;400;700&display=swap');
+
+  :root {
+    --parch-light: #f5e6c8;
+    --parch-mid:   #e8d4a0;
+    --parch-dark:  #c9a96e;
+    --brown-deep:  #3b1f0a;
+    --brown-mid:   #6b3a1f;
+    --gold:        #d4a017;
+    --gold-glow:   #f5c842;
+    --amber:       #e8820c;
+    --lantern:     #ff9a1a;
+    --green-irish: #2d5a27;
+    --wa-blue:     #1a4a7a;
+    --ink:         #1a0f05;
+  }
+
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html, body { width:100%; height:100%; overflow:hidden; background:#1a0a02; font-family:'IM Fell English', Georgia, serif; color:var(--ink); cursor:default; }
+
+  /* BG */
+  #bg { position:fixed; inset:0; z-index:0; background: radial-gradient(ellipse 60% 40% at 50% 0%, rgba(200,120,20,0.18) 0%, transparent 70%), radial-gradient(ellipse 80% 60% at 50% 100%, rgba(60,20,5,0.6) 0%, transparent 60%), #1c0d03; }
+  #bg::after { content:''; position:absolute; inset:0; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E"); opacity:0.35; pointer-events:none; }
+
+  /* PARTICLES */
+  #particles { position:fixed; inset:0; z-index:1; pointer-events:none; }
+  .spark { position:absolute; border-radius:50%; background:radial-gradient(circle, #ffe066 0%, var(--lantern) 50%, transparent 100%); animation: floatSpark linear infinite; opacity:0; }
+  @keyframes floatSpark { 0%{opacity:0;transform:translateY(0) scale(1);} 10%{opacity:0.85;} 90%{opacity:0.6;} 100%{opacity:0;transform:translateY(-140px) scale(0.3) translateX(var(--dx));} }
+
+  /* PROGRESS BAR */
+  #progress-wrap { position:fixed; top:0; left:0; right:0; z-index:60; height:3px; background:rgba(255,255,255,0.07); }
+  #progress-bar { height:100%; background:linear-gradient(90deg,var(--amber),var(--gold-glow)); width:0%; transition:width 0.4s ease; box-shadow:0 0 8px var(--lantern); }
+
+  /* HEADER */
+  #header { position:fixed; top:0; left:0; right:0; z-index:50; text-align:center; padding:14px 20px 8px; background:linear-gradient(180deg, rgba(26,8,2,0.97) 0%, rgba(26,8,2,0.0) 100%); pointer-events:none; }
+  #header h1 { font-family:'Cinzel Decorative', serif; font-size:clamp(13px,2.5vw,26px); color:var(--gold-glow); text-shadow:0 0 30px var(--lantern), 0 2px 8px rgba(0,0,0,0.8); letter-spacing:0.08em; line-height:1.2; }
+  #header .subtitle { font-family:'Cinzel', serif; font-size:clamp(8px,1.1vw,12px); color:var(--parch-mid); letter-spacing:0.18em; margin-top:3px; opacity:0.8; }
+  .celtic-line { text-align:center; font-size:16px; letter-spacing:0.3em; color:var(--parch-dark); opacity:0.45; margin-top:3px; }
+
+  /* CONTROLS — bottom bar */
+  #controls { position:fixed; bottom:14px; left:50%; transform:translateX(-50%); z-index:60; display:flex; align-items:center; gap:10px; }
+  .ctrl-btn { background:rgba(212,160,23,0.15); border:1.5px solid rgba(212,160,23,0.5); color:var(--gold-glow); font-size:17px; width:40px; height:40px; border-radius:50%; cursor:pointer; transition:all 0.25s; display:flex; align-items:center; justify-content:center; backdrop-filter:blur(4px); }
+  .ctrl-btn:hover { background:rgba(212,160,23,0.35); transform:scale(1.1); box-shadow:0 0 16px var(--lantern); }
+  #progress-text { font-family:'Cinzel', serif; font-size:10px; color:var(--parch-mid); letter-spacing:0.1em; white-space:nowrap; opacity:0.8; }
+
+  /* SCORE + FS */
+  .score-display { position:fixed; top:58px; right:14px; z-index:55; font-family:'Cinzel', serif; font-size:11px; letter-spacing:0.1em; color:var(--gold); background:rgba(0,0,0,0.45); border:1px solid rgba(212,160,23,0.3); border-radius:20px; padding:4px 13px; backdrop-filter:blur(4px); }
+  #fs-btn { position:fixed; top:58px; left:14px; z-index:55; }
+
+  /* ══════════════════════════════════════
+     TIMELINE — centred vertically
+     Timeline viewport occupies the lower
+     half of screen (below the card area)
+  ══════════════════════════════════════ */
+  #timeline-viewport {
+    position:fixed;
+    /* Sit in the centre of the screen, slightly below middle */
+    top:50%; left:0; right:0;
+    transform:translateY(-50%);
+    height:210px;
+    /* push down so it's below the card overlay zone */
+    margin-top:110px;
+    overflow:hidden;
+    z-index:10;
+    cursor:grab;
+  }
+  #timeline-viewport:active { cursor:grabbing; }
+  #timeline-track { display:flex; align-items:center; height:100%; padding:0 50vw; position:relative; will-change:transform; }
+  #timeline-track::before { content:''; position:absolute; top:50%; left:0; right:0; height:2px; background:linear-gradient(90deg,transparent 0%,var(--parch-dark) 8%,var(--parch-dark) 92%,transparent 100%); transform:translateY(-50%); box-shadow:0 0 10px rgba(212,160,23,0.4); }
+
+  /* Centre glow indicator */
+  #centre-glow { position:fixed; top:50%; left:50%; transform:translate(-50%,-50%); margin-top:110px; width:90px; height:210px; background:radial-gradient(ellipse 100% 100% at 50% 50%, rgba(255,154,26,0.2) 0%, transparent 70%); z-index:9; pointer-events:none; }
+
+  /* NODES */
+  .tl-node { flex-shrink:0; width:220px; display:flex; flex-direction:column; align-items:center; position:relative; cursor:pointer; transition:transform 0.3s; }
+  .tl-node:hover { transform:translateY(-5px); }
+  .tl-node.active .node-dot { box-shadow:0 0 0 6px rgba(255,154,26,0.4),0 0 30px var(--lantern); }
+  .node-dot { width:18px; height:18px; border-radius:50%; background:radial-gradient(circle,var(--gold-glow) 0%,var(--amber) 60%,var(--brown-mid) 100%); border:2px solid var(--gold-glow); box-shadow:0 0 10px rgba(212,160,23,0.5); transition:all 0.3s; z-index:2; position:relative; }
+  .node-dot::after { content:''; position:absolute; inset:-6px; border-radius:50%; background:radial-gradient(circle,rgba(255,200,50,0.25) 0%,transparent 70%); animation:pulseNode 2s ease-in-out infinite; }
+  @keyframes pulseNode { 0%,100%{opacity:0.4;transform:scale(1);} 50%{opacity:1;transform:scale(1.4);} }
+  .node-year { font-family:'Cinzel', serif; font-size:11px; font-weight:700; color:var(--gold); letter-spacing:0.1em; margin-top:7px; text-shadow:0 1px 4px rgba(0,0,0,0.6); }
+  .node-label { font-family:'Cinzel', serif; font-size:9px; color:var(--parch-mid); text-align:center; margin-top:2px; max-width:140px; opacity:0.7; line-height:1.3; }
+  .node-icon { margin-bottom:7px; opacity:0.55; transition:all 0.3s; filter:drop-shadow(0 0 6px rgba(255,154,26,0.5)); }
+  .tl-node:hover .node-icon, .tl-node.active .node-icon { opacity:1; filter:drop-shadow(0 0 14px var(--lantern)); }
+
+  /* ══════════════════════════════════════
+     EVENT CARD — larger, sits above timeline
+  ══════════════════════════════════════ */
+  #event-card {
+    position:fixed;
+    /* Upper portion of screen, roughly top-third to mid */
+    top:50%; left:50%;
+    transform:translate(-50%, -50%) translateY(-120px) scale(0.88);
+    z-index:100;
+    width:min(600px, 92vw);
+    opacity:0;
+    pointer-events:none;
+    transition:all 0.42s cubic-bezier(0.34,1.5,0.64,1);
+  }
+  #event-card.visible { opacity:1; transform:translate(-50%, -50%) translateY(-120px) scale(1); pointer-events:all; }
+
+  .card-inner {
+    background: radial-gradient(ellipse at 30% 15%, rgba(255,220,120,0.2) 0%, transparent 55%), linear-gradient(160deg, #f7e9cf 0%, #ead8a8 40%, #d6ba7e 100%);
+    border:2px solid var(--parch-dark);
+    border-radius:5px;
+    padding:26px 34px 22px;
+    position:relative;
+    box-shadow: 0 0 0 7px rgba(180,130,40,0.18), 0 24px 70px rgba(0,0,0,0.75), inset 0 1px 0 rgba(255,255,255,0.5);
+    max-height:calc(100vh - 310px);
+    overflow-y:auto;
+  }
+  .card-inner::-webkit-scrollbar { width:5px; }
+  .card-inner::-webkit-scrollbar-track { background:rgba(59,31,10,0.1); }
+  .card-inner::-webkit-scrollbar-thumb { background:var(--parch-dark); border-radius:3px; }
+
+  .card-inner::before,.card-inner::after { content:'❧'; position:absolute; color:var(--parch-dark); font-size:22px; opacity:0.45; }
+  .card-inner::before { top:8px; left:12px; }
+  .card-inner::after  { bottom:8px; right:12px; transform:rotate(180deg); }
+
+  .card-year { font-family:'Cinzel Decorative', serif; font-size:12px; color:var(--amber); letter-spacing:0.22em; text-align:center; margin-bottom:5px; }
+  .card-title { font-family:'Cinzel', serif; font-size:clamp(15px,2.6vw,22px); font-weight:700; color:var(--brown-deep); text-align:center; margin-bottom:12px; line-height:1.3; }
+  .card-divider { text-align:center; color:var(--parch-dark); font-size:15px; letter-spacing:0.4em; margin-bottom:12px; opacity:0.65; }
+  .card-icon { display:block; margin:0 auto 13px; filter:drop-shadow(0 2px 8px rgba(180,100,20,0.4)); }
+  .card-text { font-family:'IM Fell English', serif; font-size:clamp(13px,1.7vw,15.5px); color:#3b1f0a; line-height:1.75; text-align:center; }
+  .card-quote { margin-top:13px; padding:10px 18px; background:rgba(59,31,10,0.07); border-left:3px solid var(--gold); border-radius:2px; font-style:italic; font-size:13px; color:var(--brown-mid); line-height:1.65; }
+  .card-close { position:absolute; top:8px; right:12px; background:none; border:none; font-size:18px; color:var(--brown-mid); cursor:pointer; opacity:0.45; transition:opacity 0.2s; }
+  .card-close:hover { opacity:1; }
+
+  /* ── FACT CHIPS ── */
+  .chip-row { display:flex; flex-wrap:wrap; gap:7px; margin-top:14px; justify-content:center; }
+  .fact-chip {
+    display:inline-flex; align-items:center; gap:5px;
+    padding:6px 13px;
+    border-radius:20px;
+    font-family:'Lato', sans-serif;
+    font-size:11.5px;
+    font-weight:700;
+    letter-spacing:0.04em;
+    cursor:pointer;
+    border:1.5px solid;
+    transition:all 0.22s;
+    user-select:none;
+  }
+  .fact-chip.type-did   { background:rgba(45,90,39,0.1);  border-color:rgba(45,90,39,0.45);  color:var(--green-irish); }
+  .fact-chip.type-ctx   { background:rgba(212,160,23,0.1); border-color:rgba(212,160,23,0.5); color:#7a5500; }
+  .fact-chip.type-val   { background:rgba(255,154,26,0.1); border-color:rgba(255,154,26,0.45);color:#a04800; }
+  .fact-chip.type-wa    { background:rgba(26,74,122,0.1);  border-color:rgba(26,74,122,0.45); color:var(--wa-blue); }
+  .fact-chip:hover { transform:translateY(-2px) scale(1.05); box-shadow:0 4px 14px rgba(0,0,0,0.18); }
+  .fact-chip.type-did:hover  { background:rgba(45,90,39,0.22); }
+  .fact-chip.type-ctx:hover  { background:rgba(212,160,23,0.22); }
+  .fact-chip.type-val:hover  { background:rgba(255,154,26,0.22); }
+  .fact-chip.type-wa:hover   { background:rgba(26,74,122,0.2); }
+
+  /* FACT POPUP */
+  #fact-popup {
+    position:fixed; z-index:200;
+    width:min(420px, 88vw);
+    opacity:0; pointer-events:none;
+    transition:all 0.3s cubic-bezier(0.34,1.5,0.64,1);
+    transform:scale(0.85) translateY(8px);
+  }
+  #fact-popup.visible { opacity:1; pointer-events:all; transform:scale(1) translateY(0); }
+  .fp-inner {
+    border-radius:6px;
+    padding:20px 22px 17px;
+    position:relative;
+    box-shadow:0 16px 50px rgba(0,0,0,0.7), 0 0 0 1px rgba(255,255,255,0.07);
+  }
+  .fp-inner.type-did  { background:linear-gradient(135deg,#e8f5e2,#d4eecc); border:1.5px solid rgba(45,90,39,0.5); }
+  .fp-inner.type-ctx  { background:linear-gradient(135deg,#fdf3d6,#f5e4a0); border:1.5px solid rgba(180,130,20,0.5); }
+  .fp-inner.type-val  { background:linear-gradient(135deg,#fff0e0,#ffe0b8); border:1.5px solid rgba(200,100,20,0.5); }
+  .fp-inner.type-wa   { background:linear-gradient(135deg,#ddeeff,#c0d8f5); border:1.5px solid rgba(26,74,122,0.5); }
+  .fp-label { font-family:'Cinzel', serif; font-size:10px; letter-spacing:0.2em; margin-bottom:8px; font-weight:700; opacity:0.7; }
+  .fp-inner.type-did .fp-label  { color:var(--green-irish); }
+  .fp-inner.type-ctx .fp-label  { color:#7a5500; }
+  .fp-inner.type-val .fp-label  { color:#a04800; }
+  .fp-inner.type-wa  .fp-label  { color:var(--wa-blue); }
+  .fp-title { font-family:'Cinzel', serif; font-size:14px; font-weight:700; color:#1a0f05; margin-bottom:8px; line-height:1.35; }
+  .fp-text { font-family:'IM Fell English', serif; font-size:13.5px; line-height:1.7; color:#2a1505; }
+  .fp-close { position:absolute; top:7px; right:10px; background:none; border:none; font-size:16px; cursor:pointer; opacity:0.4; transition:opacity 0.2s; }
+  .fp-close:hover { opacity:0.9; }
+
+  /* QUIZ TRIGGER BUTTON — inside the card */
+  #card-quiz-btn {
+    display:none;
+    margin:16px auto 0;
+    background:linear-gradient(135deg, var(--amber), var(--gold));
+    border:none; border-radius:4px;
+    color:#fff;
+    font-family:'Cinzel', serif;
+    font-size:12px; letter-spacing:0.14em;
+    padding:11px 26px;
+    cursor:pointer;
+    box-shadow:0 4px 16px rgba(0,0,0,0.3), 0 0 20px rgba(255,154,26,0.25);
+    transition:all 0.25s;
+    animation:btnPulse 2.5s ease-in-out infinite;
+  }
+  #card-quiz-btn:hover { transform:scale(1.06); box-shadow:0 6px 22px rgba(0,0,0,0.4), 0 0 30px rgba(255,154,26,0.4); }
+
+  /* QUIZ OVERLAY */
+  #quiz-overlay { position:fixed; inset:0; z-index:300; background:rgba(10,4,1,0.88); display:flex; align-items:center; justify-content:center; opacity:0; pointer-events:none; transition:opacity 0.4s; backdrop-filter:blur(5px); }
+  #quiz-overlay.visible { opacity:1; pointer-events:all; }
+  .quiz-box { background:linear-gradient(160deg,#f5e6c8 0%,#e2cd98 100%); border:2px solid var(--parch-dark); border-radius:6px; padding:36px 38px; width:min(520px,92vw); box-shadow:0 30px 80px rgba(0,0,0,0.8),0 0 0 8px rgba(180,130,40,0.14); position:relative; animation:quizDrop 0.45s cubic-bezier(0.34,1.5,0.64,1); }
+  @keyframes quizDrop { from{transform:translateY(-30px) scale(0.9);} to{transform:none;} }
+  .quiz-badge { position:absolute; top:-20px; left:50%; transform:translateX(-50%); background:linear-gradient(135deg,var(--amber),var(--gold)); color:#fff; font-family:'Cinzel', serif; font-size:11px; letter-spacing:0.14em; padding:5px 18px; border-radius:20px; box-shadow:0 4px 14px rgba(0,0,0,0.4); white-space:nowrap; }
+  .quiz-q { font-family:'Cinzel', serif; font-size:clamp(13px,2vw,17px); color:var(--brown-deep); text-align:center; margin-bottom:20px; line-height:1.5; }
+  .quiz-opts { display:grid; gap:9px; }
+  .quiz-opt { background:rgba(59,31,10,0.07); border:1.5px solid rgba(59,31,10,0.2); border-radius:4px; padding:11px 15px; font-family:'IM Fell English', serif; font-size:14px; color:var(--brown-deep); cursor:pointer; transition:all 0.22s; text-align:left; }
+  .quiz-opt:hover { background:rgba(212,160,23,0.2); border-color:var(--gold); transform:translateX(4px); }
+  .quiz-opt.correct { background:rgba(45,90,39,0.25); border-color:var(--green-irish); color:var(--green-irish); }
+  .quiz-opt.wrong   { background:rgba(180,40,40,0.15); border-color:#a03020; color:#7a2010; }
+  .quiz-feedback { margin-top:15px; text-align:center; font-family:'IM Fell English', serif; font-size:14px; min-height:22px; }
+  .quiz-feedback.good { color:var(--green-irish); }
+  .quiz-feedback.bad  { color:#8b3020; }
+  .quiz-continue { display:none; margin:16px auto 0; background:linear-gradient(135deg,var(--amber),var(--gold)); border:none; border-radius:4px; color:#fff; font-family:'Cinzel', serif; font-size:12px; letter-spacing:0.12em; padding:10px 26px; cursor:pointer; transition:all 0.2s; box-shadow:0 4px 14px rgba(0,0,0,0.25); }
+  .quiz-continue:hover { transform:scale(1.05); }
+  .lantern-badge { display:inline-flex; align-items:center; gap:6px; background:rgba(255,154,26,0.18); border:1px solid rgba(255,154,26,0.4); border-radius:20px; padding:4px 14px; font-family:'Cinzel', serif; font-size:11px; color:var(--lantern); margin-top:10px; animation:badgePop 0.4s cubic-bezier(0.34,1.5,0.64,1); }
+  @keyframes badgePop { from{transform:scale(0);} to{transform:scale(1);} }
+
+  /* REFLECTION */
+  #reflection { position:fixed; inset:0; z-index:400; background:radial-gradient(ellipse 70% 50% at 50% 50%,rgba(200,100,10,0.15) 0%,transparent 70%),#0e0602; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:20px; opacity:0; pointer-events:none; transition:opacity 0.8s; padding:24px; }
+  #reflection.visible { opacity:1; pointer-events:all; }
+  #reflection h2 { font-family:'Cinzel Decorative', serif; font-size:clamp(17px,3.2vw,30px); color:var(--gold-glow); text-align:center; text-shadow:0 0 30px var(--lantern); line-height:1.3; }
+  #reflection p { font-family:'IM Fell English', serif; font-size:clamp(13px,1.7vw,15.5px); color:var(--parch-mid); text-align:center; max-width:520px; line-height:1.7; opacity:0.85; }
+  .reflection-field { width:min(480px,88vw); }
+  .reflection-field label { display:block; font-family:'Cinzel', serif; font-size:11px; letter-spacing:0.14em; color:var(--gold); margin-bottom:6px; }
+  .reflection-field textarea { width:100%; background:rgba(245,230,200,0.07); border:1.5px solid rgba(212,160,23,0.4); border-radius:4px; padding:11px 13px; color:var(--parch-light); font-family:'IM Fell English', serif; font-size:14px; resize:none; outline:none; line-height:1.6; transition:border-color 0.2s; }
+  .reflection-field textarea:focus { border-color:var(--gold-glow); box-shadow:0 0 12px rgba(255,154,26,0.2); }
+  .reflection-field textarea::placeholder { color:rgba(245,230,200,0.3); }
+  #reflection-submit { background:linear-gradient(135deg,var(--amber),var(--gold)); border:none; border-radius:4px; color:#fff; font-family:'Cinzel Decorative', serif; font-size:clamp(11px,1.4vw,13px); letter-spacing:0.1em; padding:13px 34px; cursor:pointer; box-shadow:0 6px 24px rgba(0,0,0,0.4),0 0 30px rgba(255,154,26,0.25); transition:all 0.25s; }
+  #reflection-submit:hover { transform:scale(1.05); }
+  #reflection-done { display:none; text-align:center; }
+  #reflection-done h3 { font-family:'Cinzel Decorative', serif; font-size:clamp(15px,2.5vw,22px); color:var(--gold-glow); margin-bottom:10px; text-shadow:0 0 20px var(--lantern); }
+  #reflection-done p { font-size:clamp(13px,1.6vw,15px); }
+
+  /* INTRO */
+  #intro { position:fixed; inset:0; z-index:500; background:#0e0602; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:18px; padding:24px; transition:opacity 0.8s; }
+  #intro h1 { font-family:'Cinzel Decorative', serif; font-size:clamp(19px,3.8vw,40px); color:var(--gold-glow); text-align:center; text-shadow:0 0 40px var(--lantern),0 0 80px rgba(255,154,26,0.4); line-height:1.25; animation:titleFlicker 4s ease-in-out infinite; }
+  @keyframes titleFlicker { 0%,100%{text-shadow:0 0 40px var(--lantern),0 0 80px rgba(255,154,26,0.4);} 50%{text-shadow:0 0 60px var(--lantern),0 0 100px rgba(255,154,26,0.6),0 0 4px #fff;} }
+  #intro .tagline { font-family:'IM Fell English', serif; font-size:clamp(12px,1.9vw,17px); color:var(--parch-mid); text-align:center; font-style:italic; opacity:0.82; max-width:500px; line-height:1.7; }
+  #start-btn { margin-top:8px; background:linear-gradient(135deg,var(--amber),var(--gold)); border:none; border-radius:4px; color:#fff; font-family:'Cinzel Decorative', serif; font-size:clamp(11px,1.5vw,14px); letter-spacing:0.12em; padding:14px 40px; cursor:pointer; box-shadow:0 6px 28px rgba(0,0,0,0.5),0 0 40px rgba(255,154,26,0.3); transition:all 0.3s; animation:btnPulse 2.5s ease-in-out infinite; }
+  @keyframes btnPulse { 0%,100%{box-shadow:0 6px 28px rgba(0,0,0,0.5),0 0 40px rgba(255,154,26,0.3);} 50%{box-shadow:0 8px 36px rgba(0,0,0,0.6),0 0 60px rgba(255,154,26,0.6);} }
+  #start-btn:hover { transform:scale(1.06); }
+
+  /* TOAST */
+  #toast { position:fixed; bottom:68px; left:50%; transform:translateX(-50%) translateY(20px); background:rgba(59,31,10,0.92); border:1px solid var(--gold); border-radius:4px; padding:9px 18px; font-family:'IM Fell English', serif; font-size:13px; color:var(--parch-light); opacity:0; transition:all 0.4s; pointer-events:none; z-index:80; white-space:nowrap; backdrop-filter:blur(6px); box-shadow:0 8px 24px rgba(0,0,0,0.5); }
+  #toast.show { opacity:1; transform:translateX(-50%) translateY(0); }
+
+  /* SHARE BUTTON */
+  #share-btn { position:fixed; top:58px; right:110px; z-index:55; }
+  #share-btn button { background:rgba(212,160,23,0.15); border:1.5px solid rgba(212,160,23,0.5); color:var(--gold-glow); font-size:15px; width:40px; height:40px; border-radius:50%; cursor:pointer; transition:all 0.25s; display:flex; align-items:center; justify-content:center; backdrop-filter:blur(4px); }
+  #share-btn button:hover { background:rgba(212,160,23,0.35); transform:scale(1.1); box-shadow:0 0 16px var(--lantern); }
+
+  /* SHARE MODAL */
+  #share-modal { position:fixed; inset:0; z-index:600; background:rgba(10,4,1,0.85); display:flex; align-items:center; justify-content:center; opacity:0; pointer-events:none; transition:opacity 0.3s; backdrop-filter:blur(5px); }
+  #share-modal.visible { opacity:1; pointer-events:all; }
+  .share-box { background:linear-gradient(160deg,#f7e9cf 0%,#e8d3a0 100%); border:2px solid var(--parch-dark); border-radius:6px; padding:32px 34px 26px; width:min(480px,92vw); box-shadow:0 24px 70px rgba(0,0,0,0.8),0 0 0 6px rgba(180,130,40,0.15); position:relative; animation:quizDrop 0.35s cubic-bezier(0.34,1.5,0.64,1); }
+  .share-badge { position:absolute; top:-18px; left:50%; transform:translateX(-50%); background:linear-gradient(135deg,var(--amber),var(--gold)); color:#fff; font-family:'Cinzel',serif; font-size:11px; letter-spacing:0.15em; padding:5px 18px; border-radius:20px; box-shadow:0 4px 14px rgba(0,0,0,0.4); white-space:nowrap; }
+  .share-box h3 { font-family:'Cinzel',serif; font-size:16px; color:var(--brown-deep); text-align:center; margin-bottom:10px; }
+  .share-box p { font-family:'IM Fell English',serif; font-size:13px; color:var(--brown-mid); text-align:center; line-height:1.6; margin-bottom:18px; }
+  .share-url-row { display:flex; gap:8px; margin-bottom:14px; }
+  .share-url-row input { flex:1; padding:10px 13px; border:1.5px solid rgba(59,31,10,0.25); border-radius:4px; font-family:'Lato',sans-serif; font-size:13px; color:var(--brown-deep); background:rgba(255,255,255,0.7); outline:none; transition:border-color 0.2s; }
+  .share-url-row input:focus { border-color:var(--gold); box-shadow:0 0 8px rgba(212,160,23,0.3); }
+  .share-preview { background:rgba(59,31,10,0.06); border:1px dashed rgba(59,31,10,0.2); border-radius:4px; padding:11px 13px; font-family:'Lato',monospace; font-size:11px; color:var(--brown-mid); line-height:1.65; word-break:break-all; margin-bottom:16px; max-height:110px; overflow-y:auto; user-select:all; cursor:text; }
+  .share-actions { display:flex; gap:10px; justify-content:center; }
+  .share-copy-btn { background:linear-gradient(135deg,var(--amber),var(--gold)); border:none; border-radius:4px; color:#fff; font-family:'Cinzel',serif; font-size:12px; letter-spacing:0.12em; padding:10px 24px; cursor:pointer; transition:all 0.22s; box-shadow:0 4px 14px rgba(0,0,0,0.25); }
+  .share-copy-btn:hover { transform:scale(1.05); box-shadow:0 6px 20px rgba(0,0,0,0.35); }
+  .share-close-btn { background:rgba(59,31,10,0.08); border:1.5px solid rgba(59,31,10,0.2); border-radius:4px; color:var(--brown-mid); font-family:'Cinzel',serif; font-size:12px; letter-spacing:0.1em; padding:10px 18px; cursor:pointer; transition:all 0.22s; }
+  .share-close-btn:hover { background:rgba(59,31,10,0.15); }
+
+  /* CONFETTI */
+  .star-burst { position:fixed; inset:0; z-index:390; pointer-events:none; overflow:hidden; }
+  .confetti-piece { position:absolute; border-radius:50%; animation:confettiFall 2s ease-in forwards; opacity:0; }
+  @keyframes confettiFall { 0%{opacity:1;transform:translateY(-20px) rotate(0deg);} 100%{opacity:0;transform:translateY(100vh) rotate(720deg);} }
+</style>
+</head>
+<body>
+<div id="bg"></div>
+<div id="particles"></div>
+<div id="progress-wrap"><div id="progress-bar"></div></div>
+
+<div id="header">
+  <h1>✦ Nano Nagle ✦</h1>
+  <div class="subtitle">THE LADY OF THE LANTERN &nbsp;·&nbsp; 1718 – 1784</div>
+  <div class="celtic-line">❦ ❧ ❦</div>
+</div>
+
+<div class="score-display" id="score-display">🏮 Lanterns: <span id="score-num">0</span></div>
+<div id="fs-btn"><button class="ctrl-btn" onclick="toggleFS()" title="Fullscreen">⛶</button></div>
+<div id="share-btn"><button onclick="openShareModal()" title="Copy embed code">⬡</button></div>
+
+<!-- SHARE MODAL -->
+<div id="share-modal">
+  <div class="share-box">
+    <div class="share-badge">📋 EMBED THIS ACTIVITY</div>
+    <h3>Copy Embed Code</h3>
+    <p>Paste the URL where this file is hosted, then copy the iframe code into your lesson editor.</p>
+    <div class="share-url-row">
+      <input type="url" id="share-url-input" placeholder="https://your-site.netlify.app/nano_nagle_timeline.html" spellcheck="false"/>
+    </div>
+    <div class="share-preview" id="share-preview"></div>
+    <div class="share-actions">
+      <button class="share-copy-btn" onclick="doShareCopy()">📋 Copy to Clipboard</button>
+      <button class="share-close-btn" onclick="closeShareModal()">Close</button>
+    </div>
+  </div>
+</div>
+
+<div id="centre-glow"></div>
+
+<div id="timeline-viewport">
+  <div id="timeline-track"></div>
+</div>
+
+<div id="controls">
+  <button class="ctrl-btn" id="btn-left">◂</button>
+  <div id="progress-text">Event 1 of 15</div>
+  <button class="ctrl-btn" id="btn-right">▸</button>
+  <button class="ctrl-btn" id="btn-reflect" title="Carry the Lantern" style="background:rgba(255,154,26,0.18);border-color:var(--lantern);">🏮</button>
+</div>
+
+<!-- EVENT CARD -->
+<div id="event-card">
+  <div class="card-inner">
+    <button class="card-close" id="card-close">✕</button>
+    <div class="card-year" id="card-year"></div>
+    <div class="card-icon" id="card-icon"></div>
+    <div class="card-title" id="card-title"></div>
+    <div class="card-divider">— ✦ —</div>
+    <div class="card-text" id="card-text"></div>
+    <div class="card-quote" id="card-quote"></div>
+    <div class="chip-row" id="chip-row"></div>
+    <div style="text-align:center">
+      <button id="card-quiz-btn">🏮 Ready for the Quiz? ▸</button>
+    </div>
+  </div>
+</div>
+
+<!-- FACT POPUP -->
+<div id="fact-popup">
+  <div class="fp-inner" id="fp-inner">
+    <button class="fp-close" id="fp-close">✕</button>
+    <div class="fp-label" id="fp-label"></div>
+    <div class="fp-title" id="fp-title"></div>
+    <div class="fp-text" id="fp-text"></div>
+  </div>
+</div>
+
+<!-- QUIZ -->
+<div id="quiz-overlay">
+  <div class="quiz-box">
+    <div class="quiz-badge">🏮 CHECKPOINT QUIZ</div>
+    <div class="quiz-q" id="quiz-q"></div>
+    <div class="quiz-opts" id="quiz-opts"></div>
+    <div class="quiz-feedback" id="quiz-feedback"></div>
+    <div style="text-align:center"><button class="quiz-continue" id="quiz-continue">Continue the Journey ▸</button></div>
+    <div style="text-align:center;margin-top:9px" id="badge-wrap"></div>
+  </div>
+</div>
+
+<!-- REFLECTION -->
+<div id="reflection">
+  <svg width="60" height="80" viewBox="0 0 60 80" style="filter:drop-shadow(0 0 20px var(--lantern))">
+    <defs><radialGradient id="lg2" cx="50%" cy="30%" r="50%"><stop offset="0%" stop-color="#ffe066"/><stop offset="100%" stop-color="#e8820c"/></radialGradient></defs>
+    <path d="M30 76 Q24 66 21 52 Q16 36 19 22 Q21 10 30 7 Q39 10 41 22 Q44 36 39 52 Q36 66 30 76Z" fill="url(#lg2)" opacity="0.95"/>
+    <rect x="23" y="76" width="14" height="4" rx="2" fill="#6b3a1f"/>
+    <ellipse cx="30" cy="24" rx="6" ry="7" fill="rgba(255,255,255,0.4)"/>
+  </svg>
+  <h2>Carry the Lantern Today</h2>
+  <p>Nano Nagle changed the world through education, courage, and compassion.<br>Now it is your turn to carry her light forward.</p>
+  <div class="reflection-field">
+    <label>ONE LEADERSHIP QUALITY NANO SHOWED:</label>
+    <textarea id="r-quality" rows="2" placeholder="e.g. She showed great courage by teaching children despite the law..."></textarea>
+  </div>
+  <div class="reflection-field">
+    <label>ONE THING I CAN DO TODAY TO HELP OTHERS:</label>
+    <textarea id="r-action" rows="2" placeholder="e.g. I can help a classmate who is struggling with their work..."></textarea>
+  </div>
+  <button id="reflection-submit">🏮 Light My Lantern</button>
+  <div id="reflection-done">
+    <h3>Your Lantern Is Lit! ✦</h3>
+    <p>Well done. Like Nano, your small acts of kindness can light up the world.<br>Keep carrying the lantern forward.</p>
+  </div>
+  <button class="ctrl-btn" onclick="document.getElementById('reflection').classList.remove('visible')" style="margin-top:4px;font-size:12px;width:auto;padding:0 18px;border-radius:20px;height:36px;">← Return to Timeline</button>
+</div>
+
+<!-- INTRO -->
+<div id="intro">
+  <svg width="76" height="100" viewBox="0 0 76 100" style="filter:drop-shadow(0 0 30px var(--lantern))">
+    <defs><radialGradient id="lg" cx="50%" cy="30%" r="55%"><stop offset="0%" stop-color="#ffe580"/><stop offset="60%" stop-color="#f5a623"/><stop offset="100%" stop-color="#c0580a"/></radialGradient></defs>
+    <rect x="20" y="28" width="36" height="54" rx="6" fill="rgba(60,30,5,0.82)" stroke="#c9a96e" stroke-width="1.5"/>
+    <rect x="25" y="34" width="10" height="42" rx="3" fill="url(#lg)" opacity="0.88"/>
+    <rect x="41" y="34" width="10" height="42" rx="3" fill="url(#lg)" opacity="0.88"/>
+    <path d="M16 28 Q38 16 60 28" stroke="#c9a96e" stroke-width="2" fill="none"/>
+    <rect x="32" y="8" width="12" height="22" rx="3" fill="#6b3a1f" stroke="#c9a96e" stroke-width="1"/>
+    <path d="M32 8 Q38 2 44 8" stroke="#c9a96e" stroke-width="2" fill="none"/>
+    <ellipse cx="38" cy="50" rx="5" ry="7" fill="#ffe066" opacity="0.92"/>
+    <ellipse cx="38" cy="48" rx="3" ry="4" fill="#fff" opacity="0.7"/>
+    <ellipse cx="38" cy="55" rx="20" ry="14" fill="rgba(255,200,50,0.1)"/>
+    <rect x="26" y="82" width="24" height="4" rx="2" fill="#6b3a1f"/>
+  </svg>
+  <h1>Nano Nagle<br><span style="font-size:0.5em;letter-spacing:0.08em;color:var(--parch-mid);">The Lady of the Lantern</span></h1>
+  <p class="tagline">"She lit a lantern in the dark so that every child could find their way."<br>Journey through the remarkable life of Ireland's great educator and servant of the poor.</p>
+  <button id="start-btn" onclick="startJourney()">✦ Begin the Journey ✦</button>
+</div>
+
+<div id="toast"></div>
+<div class="star-burst" id="star-burst"></div>
+
+<script>
+// ═══════════════════════════════════════════════════════════
+// SVG ICONS
+// ═══════════════════════════════════════════════════════════
+const icons = {
+  lantern:`<svg width="50" height="66" viewBox="0 0 50 66" xmlns="http://www.w3.org/2000/svg"><defs><radialGradient id="fl" cx="50%" cy="30%" r="50%"><stop offset="0%" stop-color="#ffe580"/><stop offset="70%" stop-color="#f5a623"/><stop offset="100%" stop-color="#c0580a"/></radialGradient></defs><rect x="9" y="21" width="32" height="37" rx="5" fill="rgba(60,30,5,0.85)" stroke="#c9a96e" stroke-width="1.2"/><rect x="14" y="26" width="9" height="26" rx="2" fill="url(#fl)" opacity="0.9"/><rect x="27" y="26" width="9" height="26" rx="2" fill="url(#fl)" opacity="0.9"/><path d="M6 21 Q25 11 44 21" stroke="#c9a96e" stroke-width="1.5" fill="none"/><rect x="21" y="5" width="8" height="18" rx="2" fill="#6b3a1f" stroke="#c9a96e" stroke-width="1"/><path d="M21 5 Q25 1 29 5" stroke="#c9a96e" stroke-width="1.5" fill="none"/><ellipse cx="25" cy="39" rx="4" ry="5" fill="#ffe066" opacity="0.95"/><ellipse cx="25" cy="37" rx="2.5" ry="3" fill="#fff" opacity="0.7"/><ellipse cx="25" cy="42" rx="13" ry="9" fill="rgba(255,200,50,0.1)"/><rect x="17" y="58" width="16" height="3" rx="1.5" fill="#6b3a1f"/></svg>`,
+  school:`<svg width="56" height="50" viewBox="0 0 56 50" xmlns="http://www.w3.org/2000/svg"><rect x="5" y="19" width="46" height="30" rx="2" fill="#6b3a1f" stroke="#c9a96e" stroke-width="1.2"/><polygon points="28,3 1,21 55,21" fill="#3b1f0a" stroke="#c9a96e" stroke-width="1"/><rect x="23" y="33" width="10" height="16" rx="1" fill="#c9a96e" opacity="0.5"/><rect x="8" y="27" width="10" height="10" rx="1" fill="#f5e6c8" opacity="0.4"/><rect x="38" y="27" width="10" height="10" rx="1" fill="#f5e6c8" opacity="0.4"/><line x1="28" y1="3" x2="28" y2="0" stroke="#c9a96e" stroke-width="1.5"/><circle cx="28" cy="0" r="2" fill="#d4a017"/></svg>`,
+  church:`<svg width="50" height="62" viewBox="0 0 50 62" xmlns="http://www.w3.org/2000/svg"><rect x="7" y="25" width="36" height="36" rx="2" fill="#3b1f0a" stroke="#c9a96e" stroke-width="1"/><polygon points="25,5 1,27 49,27" fill="#6b3a1f" stroke="#c9a96e" stroke-width="1"/><line x1="25" y1="1" x2="25" y2="5" stroke="#c9a96e" stroke-width="2"/><line x1="21" y1="2" x2="29" y2="2" stroke="#c9a96e" stroke-width="2"/><rect x="20" y="39" width="10" height="22" rx="1" fill="#c9a96e" opacity="0.35"/><rect x="9" y="29" width="8" height="8" rx="1" fill="#f5e6c8" opacity="0.3"/><rect x="33" y="29" width="8" height="8" rx="1" fill="#f5e6c8" opacity="0.3"/></svg>`,
+  ireland:`<svg width="58" height="56" viewBox="0 0 58 56" xmlns="http://www.w3.org/2000/svg"><ellipse cx="29" cy="29" rx="25" ry="23" fill="#2d5a27" opacity="0.7" stroke="#c9a96e" stroke-width="1"/><path d="M19 21 Q23 13 31 15 Q39 17 37 25 Q35 33 27 37 Q19 41 17 33 Q15 25 19 21Z" fill="#4a8a42" opacity="0.8"/><text x="29" y="33" text-anchor="middle" font-size="21" fill="#c9a96e" opacity="0.6">☘</text></svg>`,
+  horse:`<svg width="62" height="44" viewBox="0 0 62 44" xmlns="http://www.w3.org/2000/svg"><ellipse cx="33" cy="27" rx="20" ry="11" fill="#6b3a1f"/><ellipse cx="19" cy="21" rx="10" ry="8" fill="#6b3a1f"/><path d="M25 17 Q21 7 17 5 Q15 4 17 7 Q19 9 17 11" stroke="#6b3a1f" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M13 35 Q11 43 13 43" stroke="#6b3a1f" stroke-width="2.5" fill="none" stroke-linecap="round"/><path d="M21 35 Q19 43 21 43" stroke="#6b3a1f" stroke-width="2.5" fill="none" stroke-linecap="round"/><path d="M41 35 Q39 43 41 43" stroke="#6b3a1f" stroke-width="2.5" fill="none" stroke-linecap="round"/><path d="M49 35 Q47 43 49 43" stroke="#6b3a1f" stroke-width="2.5" fill="none" stroke-linecap="round"/></svg>`,
+  family:`<svg width="62" height="52" viewBox="0 0 62 52" xmlns="http://www.w3.org/2000/svg"><circle cx="15" cy="13" r="7" fill="#c9a96e" opacity="0.8"/><rect x="9" y="21" width="12" height="20" rx="3" fill="#6b3a1f"/><circle cx="47" cy="13" r="7" fill="#c9a96e" opacity="0.8"/><rect x="41" y="21" width="12" height="20" rx="3" fill="#6b3a1f"/><circle cx="31" cy="17" r="5" fill="#c9a96e" opacity="0.7"/><rect x="26" y="25" width="10" height="16" rx="2" fill="#8b4a22"/></svg>`,
+  sisters:`<svg width="62" height="54" viewBox="0 0 62 54" xmlns="http://www.w3.org/2000/svg"><circle cx="13" cy="15" r="6" fill="#c9a96e" opacity="0.85"/><path d="M7 23 Q13 19 19 23 L21 45 H5Z" fill="#3b1f0a" stroke="#c9a96e" stroke-width="0.8"/><circle cx="31" cy="12" r="7" fill="#d4a017" opacity="0.9"/><path d="M23 21 Q31 17 39 21 L42 45 H20Z" fill="#2d5a27" stroke="#c9a96e" stroke-width="0.8"/><circle cx="49" cy="15" r="6" fill="#c9a96e" opacity="0.85"/><path d="M43 23 Q49 19 55 23 L57 45 H41Z" fill="#3b1f0a" stroke="#c9a96e" stroke-width="0.8"/><text x="31" y="52" text-anchor="middle" font-size="7.5" fill="#d4a017" font-family="serif" letter-spacing="0.8">PRESENTATION SISTERS</text></svg>`,
+  wa:`<svg width="60" height="52" viewBox="0 0 60 52" xmlns="http://www.w3.org/2000/svg"><rect x="3" y="6" width="54" height="40" rx="3" fill="#1a4a7a" opacity="0.85" stroke="#c9a96e" stroke-width="1"/><text x="30" y="26" text-anchor="middle" font-size="10" fill="#f5c842" font-family="serif" font-weight="bold">WESTERN</text><text x="30" y="38" text-anchor="middle" font-size="10" fill="#f5c842" font-family="serif" font-weight="bold">AUSTRALIA</text><circle cx="9" cy="12" r="4" fill="#f5c842" opacity="0.7"/></svg>`
+};
+
+// ═══════════════════════════════════════════════════════════
+// CHIP TYPE LABELS
+// ═══════════════════════════════════════════════════════════
+const chipLabels = {
+  did:  '✦ DID YOU KNOW?',
+  ctx:  '📜 CONTEXT',
+  val:  '💛 NANO\'S VALUES',
+  wa:   '🌊 WESTERN AUSTRALIA'
+};
+
+// ═══════════════════════════════════════════════════════════
+// EVENTS DATA — with rich clickable fact chips
+// ═══════════════════════════════════════════════════════════
+const events = [
+  {
+    year:'1718', label:'Birth', icon:'ireland',
+    title:'A Bright Light is Born',
+    text:'Nano Nagle was born in Ballygriffin, County Cork, Ireland — a land of rolling green hills, but also great suffering for Catholic people living under oppressive British Penal Laws.',
+    quote:'"From a small village in Cork, a great flame would one day warm the whole world."',
+    chips:[
+      { type:'did', title:'Her Real Name', text:'Nano was actually a nickname! Her real name was Honora Nagle. "Nano" was an affectionate Irish short form, used lovingly by her family from childhood.' },
+      { type:'ctx', title:'Ireland in 1718', text:'In 1718, Ireland was under British rule. The country was divided: Protestant landowners had wealth and power, while most Catholic Irish people lived in poverty without rights, education, or freedom to practise their faith openly.' },
+      { type:'ctx', title:'County Cork', text:'County Cork is the largest county in Ireland, in the southern province of Munster. It is known for its rugged coastlines, green farmland, and the vibrant city of Cork — Nano\'s lifelong home.' },
+      { type:'val', title:'Roots Matter', text:'Nano\'s comfortable upbringing gave her education and opportunity — but she never forgot where she came from. Her rootedness in Ireland and in her faith shaped everything she would do for the poor.' }
+    ],
+    quiz:{ q:'Where was Nano Nagle born?', opts:['Dublin, Ireland','Ballygriffin, County Cork','Paris, France','London, England'], correct:1, feedback:'That\'s right! She was born in the beautiful county of Cork, Ireland. 🍀' }
+  },
+  {
+    year:'Childhood', label:'Penal Laws', icon:'school',
+    title:'The Hedge Schools',
+    text:'Under the cruel Penal Laws, Catholics were forbidden from receiving any education or attending public Mass. Children had to be taught secretly — often outdoors, hidden behind stone walls or hedgerows. These were the famous "hedge schools."',
+    quote:'"Knowledge is a light no law can extinguish."',
+    chips:[
+      { type:'ctx', title:'What Were the Penal Laws?', text:'The Penal Laws were a set of British laws (from about 1695) designed to destroy the rights of Catholics in Ireland. Catholics could not vote, own land, attend school, become lawyers, or worship publicly. Breaking these laws could result in severe punishment.' },
+      { type:'did', title:'Hedge Schools', text:'Hedge school teachers were called "hedge masters." They travelled between communities, teaching reading, writing, arithmetic, and Latin — all hidden from British soldiers. Students often used the ground as a writing surface!' },
+      { type:'ctx', title:'Why Education Was Dangerous', text:'Under the Penal Laws, educating a Catholic child was a criminal act. Teachers could be arrested, fined, or transported to penal colonies. Despite this, thousands of brave teachers kept learning alive across Ireland.' },
+      { type:'val', title:'Courage in Education', text:'Nano grew up knowing that education was something people risked their lives for. This made her deeply committed to giving every child — especially the poorest — the gift of learning.' }
+    ],
+    quiz: null
+  },
+  {
+    year:'Teen Years', label:'Paris', icon:'horse',
+    title:'Sent to Paris',
+    text:'Being from a wealthy Catholic family, Nano was sent to France for her education — something most Irish Catholics could only dream of. She attended the finest schools Paris had to offer, learning French, music, and the arts.',
+    quote:'"Not all who wander are lost — but Nano was searching for something she did not yet have a name for."',
+    chips:[
+      { type:'ctx', title:'Why France?', text:'Because Catholics in Ireland were barred from formal education, wealthy Catholic families sent their children to Catholic countries like France, Spain, or Belgium. Irish "Wild Geese" — exiled Irish soldiers and families — had established strong communities in France.' },
+      { type:'ctx', title:'Paris in the 1730s', text:'Paris in Nano\'s teenage years was the most sophisticated city in Europe. It was the heart of the Enlightenment — a great age of ideas about reason, education, and human rights. These ideas would quietly influence Nano\'s thinking.' },
+      { type:'did', title:'The Irish in France', text:'There were thousands of Irish Catholics living in France at this time — so many that certain French cities had entire Irish quarters, Irish colleges, and Irish-run convents. Nano would have felt part of a familiar community.' },
+      { type:'val', title:'Privilege and Responsibility', text:'Nano\'s time in Paris gave her a rare gift: education. She would later dedicate her life to sharing that gift with the children who had been denied it by law.' }
+    ],
+    quiz: null
+  },
+  {
+    year:'Paris Years', label:'A Question Grows', icon:'church',
+    title:'Parties, Silk, and a Shadow',
+    text:'Nano enjoyed a glamorous life in Paris — fine dresses, parties, and high society. But one cold winter morning, leaving Mass, she saw hundreds of freezing poor people huddled outside the church. Their faces haunted her. A deep question stirred in her heart.',
+    quote:'"Wealth fills the hand, but not the heart."',
+    chips:[
+      { type:'did', title:'The Moment That Changed Everything', text:'Historical accounts say Nano was leaving an early morning Mass in Paris, likely in the 1740s, when she encountered large crowds of desperately poor people outside. She was deeply struck — why were she and her friends enjoying luxury while others suffered in the cold?' },
+      { type:'ctx', title:'Poverty in 18th Century Paris', text:'Paris in the 1700s was a city of extreme contrasts. The wealthy attended glittering salons and wore silk, while the poor — often thousands of them — lived in filthy streets with no education, no healthcare, and no rights. The French Revolution (1789) would eventually erupt from this inequality.' },
+      { type:'val', title:'Empathy — Seeing Others', text:'Nano\'s great gift was that she truly saw the people others ignored. This capacity for empathy — deeply noticing the suffering of others and being moved by it — is at the heart of what made her extraordinary.' },
+      { type:'ctx', title:'Faith and Social Justice', text:'Nano\'s Catholic faith taught her that every person is made in the image of God. Seeing the poor suffer challenged her to ask: am I living what I believe? This tension between faith and action would define the rest of her life.' }
+    ],
+    quiz:{ q:'What changed Nano\'s mind while living in Paris?', opts:['She ran out of money','She saw the poor suffering outside a church','She failed her school exams','She was homesick for Ireland'], correct:1, feedback:'Excellent! Seeing the poor shivering outside the church in the cold changed Nano\'s whole direction in life. 🏮' }
+  },
+  {
+    year:'1746', label:'Return Home', icon:'horse',
+    title:'Father Dies — Nano Returns to Ireland',
+    text:'When her beloved father died in 1746, Nano returned home to Cork. The journey back across the sea was also a journey inward. She left behind the glamour of Paris and began to listen — truly listen — to God\'s call on her life.',
+    quote:'"In loss, we often find our truest path."',
+    chips:[
+      { type:'ctx', title:'Grief and Calling', text:'The death of a parent is always a turning point. For Nano, her father\'s death in 1746 brought her back to Ireland and away from the distractions of Parisian society. In grief and quiet, she began to discern what her life was truly for.' },
+      { type:'did', title:'The Sea Crossing', text:'The journey from France to Cork in the mid-1700s was a rough sea crossing lasting many days. There were no steamships — just sailing vessels at the mercy of Atlantic winds. Nano would have had long hours of prayer and reflection on the voyage.' },
+      { type:'ctx', title:'Ireland After the Penal Laws', text:'When Nano returned, Ireland was still deeply marked by the Penal Laws. Most Catholics in Cork lived in crushing poverty, illiteracy, and spiritual hunger. The gap between the rich and poor was stark — and Nano returned with new eyes to see it.' },
+      { type:'val', title:'Listening in Stillness', text:'One of Nano\'s great qualities was the ability to be still and listen — to God, to her conscience, to the needs of the people around her. She did not rush into action; she prayed, discerned, and then acted with total commitment.' }
+    ],
+    quiz: null
+  },
+  {
+    year:'Turning Point', label:'The Silk Dress', icon:'family',
+    title:'Her Sister\'s Secret Sacrifice',
+    text:'Back in Cork, Nano discovered that her sister had secretly sold her beautiful silk dress material to give money to the poor. This quiet, hidden act of generosity moved Nano to her core — and confirmed that God was calling her to serve, not to be served.',
+    quote:'"The greatest gifts are given without fanfare, in secret and in love."',
+    chips:[
+      { type:'did', title:'The Silk Dress Story', text:'This famous episode from Nano\'s biography is one of the most beloved. Her sister\'s selfless act — giving up something beautiful and valuable for those in need — was a kind of living parable that spoke directly to Nano\'s searching heart.' },
+      { type:'val', title:'Generosity Without Seeking Praise', text:'Nano\'s sister gave secretly. This deeply resonated with Nano, who would go on to do all her work quietly, at night, without fanfare. True generosity, she believed, does not seek recognition — it simply gives.' },
+      { type:'ctx', title:'The Role of Women in 18th Century Ireland', text:'Women in 1700s Ireland had very limited choices: marriage, the convent, or dependence on family. Nano would find a radical third path — founding her own religious congregation and educational network, something almost unheard of for a woman of her time.' },
+      { type:'val', title:'Conversion of Heart', text:'Theologians describe Nano\'s journey as a "conversion of heart" — not a change of religion, but a deepening of purpose and love. Her faith moved from being comfortable and private to being active, costly, and life-changing.' }
+    ],
+    quiz: null
+  },
+  {
+    year:'Back to Ireland', label:'Teaching Begins', icon:'school',
+    title:'She Started Teaching the Poor',
+    text:'With courage and compassion, Nano began gathering poor children — first just a handful — and teaching them to read, write, and know their faith. She did this even though it was still dangerous. Her first classroom was a tiny mud cabin.',
+    quote:'"An educated child is a free child."',
+    chips:[
+      { type:'did', title:'The First Students', text:'Nano began with about 30 children in a small, cramped cabin in Cork. Within a year, numbers had swelled to hundreds. Word spread quietly through the poor communities of Cork that someone cared — and that someone was teaching their children.' },
+      { type:'ctx', title:'Why This Was Brave', text:'Even as the Penal Laws began to relax slightly in the 1740s–50s, teaching Catholic children was still a socially and legally risky act. Nano\'s wealthy family connections offered some protection, but she still faced hostility and suspicion from authorities.' },
+      { type:'val', title:'Compassion in Action', text:'Compassion literally means "suffering with." Nano didn\'t just feel sorry for the poor — she entered into their world, walked among them, and gave concrete help. Her compassion was hands-on, practical, and costly to herself.' },
+      { type:'wa', title:'Presentation Schools in WA Today', text:'The Presentation Sisters who followed Nano\'s mission eventually established schools across Western Australia. Schools like Nazareth Catholic College in Thornlie, and Presentation College in Windsor are part of this living legacy — built on the same vision Nano began in that tiny Cork cabin.' }
+    ],
+    quiz:{ q:'Why were hedge schools and Nano\'s secret schools so important?', opts:['They were fashionable among the wealthy','They gave poor Catholic children education denied to them by law','They were free for all religions','They were sponsored by the government'], correct:1, feedback:'Brilliant! Education was forbidden for Catholics, making these schools vital for Ireland\'s future. 🏮' }
+  },
+  {
+    year:'1754', label:'First School', icon:'school',
+    title:'First School Opens in Cork',
+    text:'In 1754, Nano officially opened her first school for poor children in Cork city. This was a brave and historic moment — a Catholic woman, risking everything, to educate children who had been forgotten by society.',
+    quote:'"One school, one teacher, one lantern — and Ireland began to change."',
+    chips:[
+      { type:'did', title:'Funding the Schools Herself', text:'Nano paid for everything herself — buildings, teachers\' wages, books, and supplies — using her family inheritance. She had access to money and chose to spend it entirely on education for the poorest children in Cork.' },
+      { type:'ctx', title:'Cork City in the 1750s', text:'Cork in 1754 was a bustling port city but riven by poverty. The city\'s lanes and alleys were crowded with families living in desperate conditions — no sanitation, no healthcare, and no schooling for their children. Nano walked among them every day.' },
+      { type:'val', title:'Faith in Action', text:'Nano\'s faith was never just private prayer and church attendance. She believed that faith without works was empty. Opening a school was, for Nano, an act of worship — a tangible expression of her belief that every child mattered to God.' },
+      { type:'wa', title:'Presentation Sisters Arrive in Australia', text:'The Presentation Sisters first arrived in Australia in 1874, landing in Wagga Wagga, New South Wales. They brought Nano\'s vision — education for the poorest — to a new land. Within decades they had established schools across multiple Australian states, including Western Australia.' }
+    ],
+    quiz: null
+  },
+  {
+    year:'Growth', label:'More Schools', icon:'school',
+    title:'Schools for Boys and Girls',
+    text:'Nano\'s vision grew rapidly. She opened multiple schools across Cork for both boys and girls — remarkable in an era when girls\' education was rarely considered important. By the time of her death, she had seven schools educating hundreds of children.',
+    quote:'"Every girl, every boy — every soul deserves the light of learning."',
+    chips:[
+      { type:'did', title:'Girls\' Education Was Revolutionary', text:'In 18th century Ireland — and most of Europe — girls were generally not considered worth educating. Nano completely rejected this idea. She opened schools for girls with the same energy and commitment as those for boys. This was genuinely radical.' },
+      { type:'ctx', title:'The Scale of the Need', text:'Cork in the 1750s–70s had thousands of children with no access to education. Many were orphaned, many were malnourished, many had never owned a book. Nano\'s schools were often the only structured support these children received.' },
+      { type:'val', title:'Equity and Fairness', text:'Nano believed in equal dignity for all people — regardless of gender, class, or background. This value, deeply rooted in her faith, drove her to serve both boys and girls with equal commitment, at a time when society did not.' },
+      { type:'wa', title:'Presentation Education in WA', text:'The Presentation Sisters established schools in Western Australia from the early 20th century onward. They founded schools in Perth, Fremantle, and surrounding suburbs — continuing Nano\'s mission of quality, compassionate education for all, with special attention to those most in need.' }
+    ],
+    quiz: null
+  },
+  {
+    year:'Night Walks', label:'Lantern Work', icon:'lantern',
+    title:'The Lady of the Lantern',
+    text:'Every night, long after others slept, Nano walked the dark streets of Cork carrying a lantern. She visited the sick, the dying, the elderly, and the poor — bringing food, medicine, comfort, and prayer. The people of Cork gave her a name: "The Lady of the Lantern."',
+    quote:'"She carried a small light into the deepest darkness — and the darkness fled."',
+    chips:[
+      { type:'did', title:'No Streetlights', text:'Cork\'s streets in the 1700s had no electric lights — not even gas lamps in the poorer areas. Nano\'s lantern was literally the only light in the dark, narrow lanes where she walked alone at night. Locals would watch for her small, moving light as a sign of hope.' },
+      { type:'ctx', title:'Disease and Poverty in Cork', text:'18th century Cork had no hospitals for the poor, no social welfare, no aged care, and no hospice care. People died alone in cold, dark rooms. Nano\'s nightly visits were often the only human company a dying person received in their final hours.' },
+      { type:'val', title:'The Lantern as Symbol', text:'Nano\'s lantern has become the most powerful symbol of her legacy. It represents: bringing light into darkness, courage to go where others fear to go, personal presence — not just donations — and the belief that no one should suffer alone.' },
+      { type:'wa', title:'The Lantern Symbol in WA Schools', text:'In Western Australian Presentation schools, the lantern symbol appears in logos, mottos, and school values. Students are encouraged to "carry the lantern" — to be people who bring light, hope, and kindness into their communities, just as Nano did in Cork.' }
+    ],
+    quiz:{ q:'Why did Nano carry a lantern at night?', opts:['To find her way home from parties','To visit the sick, poor and dying in the dark streets of Cork','To go to late-night church services','To scare away robbers'], correct:1, feedback:'Wonderful! Nano\'s lantern symbolised her compassion — bringing light into the darkest corners of suffering. 🏮' }
+  },
+  {
+    year:'1775', label:'Presentation Sisters', icon:'sisters',
+    title:'Founding the Presentation Sisters',
+    text:'In 1775, Nano Nagle founded a new religious congregation: the Presentation Sisters. Their mission was to educate the poorest children and serve those in greatest need. This was Nano\'s most lasting gift — an organisation that would carry her work to the whole world.',
+    quote:'"One person\'s flame can light a thousand lanterns."',
+    chips:[
+      { type:'did', title:'Why Not the Ursulines?', text:'Nano had originally brought Ursuline nuns from France to Cork, hoping they would run schools for the poor. But the Ursulines\' rules required them to live as enclosed nuns — they could not go out into the streets and slums. So Nano founded her own congregation, with no such restrictions.' },
+      { type:'ctx', title:'A New Kind of Religious Life', text:'Nano\'s Presentation Sisters were different from traditional nuns. They were "active" rather than "enclosed" — they lived in community but went OUT into the world to teach, nurse, and serve. This was a significant new model for religious life in the Catholic Church.' },
+      { type:'val', title:'Commitment and Community', text:'By founding the Presentation Sisters, Nano ensured her work would outlast her own life. She understood that lasting change requires committed communities — not just heroic individuals. This is a profound lesson in leadership.' },
+      { type:'wa', title:'Presentation Sisters Worldwide', text:'Today the Presentation Sisters work in over 40 countries across 6 continents. In Western Australia, they have operated schools, parishes, and welfare services for over a century. The Sisters who work in Perth today are direct spiritual daughters of Nano\'s founding vision of 1775.' }
+    ],
+    quiz:{ q:'What was special about the year 1775 in Nano\'s life?', opts:['She moved to Paris','She founded the Presentation Sisters congregation','She opened her first school','She was declared a Saint'], correct:1, feedback:'Superb! 1775 was the founding of the Presentation Sisters — Nano\'s greatest institutional legacy. 🏮' }
+  },
+  {
+    year:'1784', label:'Nano Dies', icon:'lantern',
+    title:'The Lantern Is Laid Down',
+    text:'On 26 April 1784, Nano Nagle died in Cork, at around 65 years of age. To her very last days she had walked the streets at night, even in serious illness. The city of Cork mourned deeply. But her flame did not go out.',
+    quote:'"I have tried to do God\'s will. That is enough."',
+    chips:[
+      { type:'did', title:'Her Final Days', text:'Nano continued her nightly visits to the sick and dying even when she herself was gravely ill. She refused to rest while others suffered. The Presentation Sisters cared for her in her final weeks, and she died surrounded by the community she had founded.' },
+      { type:'ctx', title:'Cork Mourns', text:'When Nano died, the poor of Cork came in their hundreds to mourn. She had been their teacher, their nurse, their advocate, and their friend. One account says that even non-Catholic Corkonians attended, such was her reputation for genuine goodness.' },
+      { type:'val', title:'The Meaning of a Life Well Lived', text:'Nano died without wealth, without fame, without an official title. She left behind hundreds of educated children, a network of schools, a religious congregation, and a reputation for holiness. This is what it means to live for others.' },
+      { type:'wa', title:'Her Legacy Reaches WA', text:'Nearly 90 years after Nano\'s death, the first Presentation Sisters arrived in Australia. Her spirit, values, and mission travelled with them across the world — and today in Western Australian schools, students still learn in institutions shaped by what Nano began in Cork in 1784.' }
+    ],
+    quiz: null
+  },
+  {
+    year:'Legacy', label:'World Legacy', icon:'sisters',
+    title:'Her Light Spreads Across the World',
+    text:'After Nano\'s death, the Presentation Sisters continued her mission with extraordinary energy. Today they work in schools, hospitals, parishes, and community centres across Ireland, India, Papua New Guinea, the United States, Australia, Africa, and beyond.',
+    quote:'"She lit a light that time cannot put out."',
+    chips:[
+      { type:'did', title:'Venerable Nano Nagle', text:'Pope Francis declared Nano Nagle "Venerable" in 2013 — a formal step on the path towards sainthood. This recognition confirmed what the people of Cork had long believed: Nano was a holy woman whose life changed the world.' },
+      { type:'ctx', title:'Education as Liberation', text:'Nano\'s legacy is part of a broader story of education as liberation. In the 200+ years since her death, access to education for the poor — which she pioneered — has been recognised as a fundamental human right by the United Nations.' },
+      { type:'val', title:'Four Core Values', text:'Nano\'s life is remembered through four core values that Presentation schools and communities around the world embrace: Education (learning opens doors), Compassion (seeing and responding to suffering), Courage (acting when it is difficult), and Faith (trusting in God\'s presence in all people).' },
+      { type:'wa', title:'Presentation Sisters in Western Australia', text:'The Presentation Sisters have served in Western Australia since the early 20th century. They founded schools including Nazareth Catholic College in Thornlie and have worked in parishes and communities across the Perth metropolitan area. Their mission — quality education with special care for the disadvantaged — flows directly from Nano\'s original vision.' }
+    ],
+    quiz:{ q:'What title did Pope Francis give to Nano Nagle in 2013?', opts:['Saint','Venerable','Blessed','Doctor of the Church'], correct:1, feedback:'Well done! "Venerable" is a formal step on the path to sainthood. Nano may one day be declared a Saint! 🏮' }
+  },
+  {
+    year:'WA Today', label:'WA Story', icon:'wa',
+    title:'Nano\'s Legacy in Western Australia',
+    text:'The Presentation Sisters who carry Nano\'s flame today serve Western Australian students, families, and communities — bringing the same values of education, compassion, courage, and faith that Nano lived out in the dark lanes of Cork more than 250 years ago.',
+    quote:'"Every Presentation school is a living lantern, lit by Nano\'s flame."',
+    chips:[
+      { type:'wa', title:'Nazareth Catholic College, Thornlie', text:'Nazareth Catholic College in Thornlie, Perth is a Presentation school serving students from Years 7–12. Like all Presentation schools, it embodies Nano\'s commitment to quality, inclusive, faith-based education — with special concern for students who face challenges.' },
+      { type:'wa', title:'The Sisters\' Journey to Australia', text:'The Presentation Sisters first came to Australia in 1874 at the invitation of the Bishop of Goulburn, NSW. From Wagga Wagga, the congregation spread to Victoria, Queensland, and eventually Western Australia — carrying Nano\'s educational mission into Australia\'s vast interior and coastal cities.' },
+      { type:'wa', title:'Nano\'s Values in WA Schools', text:'In WA Presentation schools, Nano\'s four values — Education, Compassion, Courage, and Faith — are not just slogans. They shape pastoral care programs, curriculum choices, service programs, and the culture of how teachers and students treat one another.' },
+      { type:'val', title:'You Are Part of Nano\'s Story', text:'If you attend a Presentation school or are learning about Nano today, you are part of her story. Every student who receives a good education, every act of kindness in a school corridor, every time someone speaks up for someone who is struggling — that is Nano\'s lantern still burning.' }
+    ],
+    quiz: null
+  },
+  {
+    year:'Today', label:'Nano\'s Values', icon:'lantern',
+    title:'Education · Compassion · Courage · Faith',
+    text:'Nano\'s four great values live on in every school that bears her name, in every Presentation Sister who teaches a child, in every student who chooses kindness, and in every person who carries a small lantern of hope into someone else\'s darkness.',
+    quote:'"The most important thing is not what we achieve, but how we love."',
+    chips:[
+      { type:'val', title:'Education', text:'Nano believed education was a right, not a privilege. She broke the law to ensure children could learn. Today, in her name, Presentation schools worldwide commit to inclusive, high-quality education — especially for those who are most disadvantaged.' },
+      { type:'val', title:'Compassion', text:'Nano did not just feel compassion — she acted on it. Every night she walked those dark streets, she showed that true compassion means presence, sacrifice, and getting your hands dirty. Nano\'s compassion was costly, concrete, and consistent.' },
+      { type:'val', title:'Courage', text:'Nano risked everything — her reputation, her safety, her comfort — to do what was right. Courage, for Nano, was not the absence of fear, but the choice to act despite fear. She chose the poor over privilege again and again.' },
+      { type:'val', title:'Faith', text:'Everything Nano did flowed from her deep faith in God and in the dignity of every human person. She saw the face of Christ in every poor child, every sick person, every dying stranger. Faith was not a private comfort — it was the fire in her lantern.' }
+    ],
+    quiz: null
+  }
+];
+
+// ═══════════════════════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════════════════════
+let currentIndex = 0;
+let score = 0;
+let dragging = false;
+let startX = 0;
+let trackX = 0;
+let quizPending = false;
+const NODE_W = 220;
+
+// ═══════════════════════════════════════════════════════════
+// BUILD TIMELINE NODES
+// ═══════════════════════════════════════════════════════════
+const track = document.getElementById('timeline-track');
+events.forEach((ev, i) => {
+  const node = document.createElement('div');
+  node.className = 'tl-node';
+  node.dataset.index = i;
+  node.innerHTML = `
+    <div class="node-icon">${icons[ev.icon] || icons.lantern}</div>
+    <div class="node-dot"></div>
+    <div class="node-year">${ev.year}</div>
+    <div class="node-label">${ev.label}</div>
+  `;
+  node.addEventListener('click', () => selectEvent(i));
+  track.appendChild(node);
+});
+
+// ═══════════════════════════════════════════════════════════
+// NAVIGATION
+// ═══════════════════════════════════════════════════════════
+function getTargetX(index) { return -(index * NODE_W); }
+
+function selectEvent(index) {
+  if (quizPending) return;
+  currentIndex = Math.max(0, Math.min(events.length - 1, index));
+  smoothSlide(getTargetX(currentIndex));
+  showCard(currentIndex);
+  updateUI();
+}
+
+function smoothSlide(target) {
+  const current = parseFloat(track.style.transform?.replace('translateX(','').replace('px)','') || 0);
+  const diff = target - current;
+  if (Math.abs(diff) < 0.5) { track.style.transform = `translateX(${target}px)`; return; }
+  track.style.transform = `translateX(${current + diff * 0.2}px)`;
+  requestAnimationFrame(() => smoothSlide(target));
+}
+
+function updateUI() {
+  document.querySelectorAll('.tl-node').forEach((n,i) => n.classList.toggle('active', i===currentIndex));
+  const pct = Math.round((currentIndex/(events.length-1))*100);
+  document.getElementById('progress-bar').style.width = pct+'%';
+  document.getElementById('progress-text').textContent = `Event ${currentIndex+1} of ${events.length}`;
+  document.getElementById('score-num').textContent = score;
+}
+
+// ═══════════════════════════════════════════════════════════
+// CARD
+// ═══════════════════════════════════════════════════════════
+function showCard(index) {
+  const ev = events[index];
+  document.getElementById('card-year').textContent = ev.year;
+  document.getElementById('card-icon').innerHTML = icons[ev.icon] || icons.lantern;
+  document.getElementById('card-title').textContent = ev.title;
+  document.getElementById('card-text').textContent = ev.text;
+  const q = document.getElementById('card-quote');
+  q.textContent = ev.quote;
+  q.style.display = ev.quote ? 'block' : 'none';
+
+  // Build chips
+  const chipRow = document.getElementById('chip-row');
+  chipRow.innerHTML = '';
+  if (ev.chips && ev.chips.length) {
+    ev.chips.forEach(chip => {
+      const btn = document.createElement('button');
+      btn.className = `fact-chip type-${chip.type}`;
+      btn.innerHTML = `${chipLabels[chip.type]} <span style="font-style:italic;font-weight:400">${chip.title}</span>`;
+      btn.addEventListener('click', (e) => { e.stopPropagation(); showFactPopup(chip, e.currentTarget); });
+      chipRow.appendChild(btn);
+    });
+  }
+
+  document.getElementById('event-card').classList.add('visible');
+  showToast(ev.title);
+
+  // Show quiz button only if this event has an unanswered quiz
+  const qBtn = document.getElementById('card-quiz-btn');
+  if (ev.quiz && !ev._quizDone) {
+    qBtn.style.display = 'inline-block';
+    qBtn.onclick = () => { hideCard(); showQuiz(ev.quiz, currentIndex); };
+  } else {
+    qBtn.style.display = 'none';
+    qBtn.onclick = null;
+  }
+}
+
+function hideCard() {
+  document.getElementById('event-card').classList.remove('visible');
+  hideFactPopup();
+}
+document.getElementById('card-close').addEventListener('click', hideCard);
+
+// ═══════════════════════════════════════════════════════════
+// FACT POPUP
+// ═══════════════════════════════════════════════════════════
+const factPopup = document.getElementById('fact-popup');
+const fpInner  = document.getElementById('fp-inner');
+
+function showFactPopup(chip, chipBtn) {
+  document.getElementById('fp-label').textContent = chipLabels[chip.type];
+  document.getElementById('fp-title').textContent = chip.title;
+  document.getElementById('fp-text').textContent  = chip.text;
+  fpInner.className = `fp-inner type-${chip.type}`;
+
+  // Position near the chip button but ensure on-screen
+  const cr = chipBtn.getBoundingClientRect();
+  let top = cr.top - 10;
+  let left = cr.left + cr.width/2;
+
+  factPopup.style.left = '50%';
+  factPopup.style.transform = 'translateX(-50%) scale(0.85) translateY(8px)';
+  factPopup.style.top = Math.max(10, top - 180) + 'px';
+
+  factPopup.classList.add('visible');
+  factPopup.style.transform = 'translateX(-50%) scale(1) translateY(0)';
+}
+
+function hideFactPopup() {
+  factPopup.classList.remove('visible');
+}
+
+document.getElementById('fp-close').addEventListener('click', hideFactPopup);
+document.addEventListener('click', (e) => {
+  if (!factPopup.contains(e.target) && !e.target.classList.contains('fact-chip')) hideFactPopup();
+});
+
+// ═══════════════════════════════════════════════════════════
+// QUIZ
+// ═══════════════════════════════════════════════════════════
+function showQuiz(quiz, evIndex) {
+  quizPending = true;
+  document.getElementById('quiz-q').textContent = quiz.q;
+  document.getElementById('quiz-feedback').textContent = '';
+  document.getElementById('quiz-feedback').className = 'quiz-feedback';
+  document.getElementById('badge-wrap').innerHTML = '';
+  document.getElementById('quiz-continue').style.display = 'none';
+  const opts = document.getElementById('quiz-opts');
+  opts.innerHTML = '';
+  quiz.opts.forEach((opt,i) => {
+    const btn = document.createElement('button');
+    btn.className = 'quiz-opt';
+    btn.textContent = opt;
+    btn.addEventListener('click', () => answerQuiz(i, quiz, evIndex));
+    opts.appendChild(btn);
+  });
+  document.getElementById('quiz-overlay').classList.add('visible');
+}
+
+function answerQuiz(chosen, quiz, evIndex) {
+  document.querySelectorAll('.quiz-opt').forEach((b,i) => {
+    b.disabled = true;
+    if (i===quiz.correct) b.classList.add('correct');
+    else if (i===chosen) b.classList.add('wrong');
+  });
+  const fb   = document.getElementById('quiz-feedback');
+  const cont = document.getElementById('quiz-continue');
+  const bw   = document.getElementById('badge-wrap');
+  if (chosen === quiz.correct) {
+    fb.textContent = quiz.feedback; fb.classList.add('good');
+    score++; events[evIndex]._quizDone = true;
+    bw.innerHTML = `<div class="lantern-badge">🏮 Lantern Earned!</div>`;
+    fireConfetti();
+  } else {
+    fb.textContent = `Not quite — the answer is: "${quiz.opts[quiz.correct]}". Keep journeying! 🕯️`;
+    fb.classList.add('bad'); events[evIndex]._quizDone = true;
+  }
+  cont.style.display='inline-block';
+  cont.onclick = () => {
+    document.getElementById('quiz-overlay').classList.remove('visible');
+    quizPending=false;
+    document.getElementById('card-quiz-btn').style.display = 'none';
+    updateUI();
+  };
+}
+
+// ═══════════════════════════════════════════════════════════
+// PARTICLES
+// ═══════════════════════════════════════════════════════════
+function spawnParticle() {
+  const p = document.createElement('div');
+  p.className = 'spark';
+  const sz = 3+Math.random()*5;
+  p.style.cssText = `width:${sz}px;height:${sz}px;left:${Math.random()*100}%;bottom:${55+Math.random()*220}px;--dx:${(Math.random()-0.5)*60}px;animation-duration:${2.5+Math.random()*3}s;animation-delay:${Math.random()*2}s;`;
+  document.getElementById('particles').appendChild(p);
+  setTimeout(()=>p.remove(),6000);
+}
+setInterval(spawnParticle,380);
+
+// ═══════════════════════════════════════════════════════════
+// CONFETTI
+// ═══════════════════════════════════════════════════════════
+function fireConfetti() {
+  const burst = document.getElementById('star-burst');
+  const colours=['#ffe066','#f5a623','#d4a017','#c9a96e','#2d5a27','#f5e6c8'];
+  for(let i=0;i<32;i++){
+    const c=document.createElement('div'); c.className='confetti-piece';
+    c.style.cssText=`left:${20+Math.random()*60}%;top:${Math.random()*30}%;background:${colours[Math.floor(Math.random()*colours.length)]};width:${6+Math.random()*8}px;height:${6+Math.random()*8}px;animation-delay:${Math.random()*0.5}s;animation-duration:${1.5+Math.random()}s;`;
+    burst.appendChild(c); setTimeout(()=>c.remove(),3000);
+  }
+}
+
+// ═══════════════════════════════════════════════════════════
+// DRAG & TOUCH
+// ═══════════════════════════════════════════════════════════
+const vp = document.getElementById('timeline-viewport');
+vp.addEventListener('mousedown', e => { dragging=true; startX=e.clientX; trackX=parseFloat(track.style.transform?.replace('translateX(','').replace('px)','')||0); });
+window.addEventListener('mousemove', e => { if(!dragging)return; track.style.transform=`translateX(${trackX+(e.clientX-startX)}px)`; });
+window.addEventListener('mouseup', e => {
+  if(!dragging)return; dragging=false;
+  const dx=e.clientX-startX; if(Math.abs(dx)<5)return;
+  const si=Math.round(-(trackX+dx)/NODE_W);
+  selectEvent(Math.max(0,Math.min(events.length-1,si)));
+});
+vp.addEventListener('touchstart', e=>{ startX=e.touches[0].clientX; trackX=parseFloat(track.style.transform?.replace('translateX(','').replace('px)','')||0); },{passive:true});
+vp.addEventListener('touchmove', e=>{ track.style.transform=`translateX(${trackX+(e.touches[0].clientX-startX)}px)`; },{passive:true});
+vp.addEventListener('touchend', e=>{ const dx=e.changedTouches[0].clientX-startX; const si=Math.round(-(trackX+dx)/NODE_W); selectEvent(Math.max(0,Math.min(events.length-1,si))); });
+vp.addEventListener('wheel', e=>{ e.preventDefault(); selectEvent(e.deltaY>0||e.deltaX>0?currentIndex+1:currentIndex-1); },{passive:false});
+
+document.getElementById('btn-left').addEventListener('click', ()=>selectEvent(currentIndex-1));
+document.getElementById('btn-right').addEventListener('click', ()=>selectEvent(currentIndex+1));
+document.getElementById('btn-reflect').addEventListener('click', ()=>document.getElementById('reflection').classList.add('visible'));
+window.addEventListener('keydown', e=>{
+  if(e.key==='ArrowLeft') selectEvent(currentIndex-1);
+  if(e.key==='ArrowRight') selectEvent(currentIndex+1);
+  if(e.key==='Escape'){ hideCard(); document.getElementById('quiz-overlay').classList.remove('visible'); hideFactPopup(); }
+});
+
+// ═══════════════════════════════════════════════════════════
+// TOAST
+// ═══════════════════════════════════════════════════════════
+let toastTimer;
+function showToast(msg) {
+  const t=document.getElementById('toast'); clearTimeout(toastTimer);
+  t.textContent=msg; t.classList.add('show');
+  toastTimer=setTimeout(()=>t.classList.remove('show'),2200);
+}
+
+// ═══════════════════════════════════════════════════════════
+// REFLECTION
+// ═══════════════════════════════════════════════════════════
+document.getElementById('reflection-submit').addEventListener('click',()=>{
+  const q=document.getElementById('r-quality').value.trim();
+  const a=document.getElementById('r-action').value.trim();
+  if(!q||!a){alert('Please fill in both fields to light your lantern!');return;}
+  document.getElementById('reflection-submit').style.display='none';
+  document.querySelectorAll('#reflection .reflection-field').forEach(el=>el.style.opacity='0.5');
+  document.getElementById('reflection-done').style.display='block';
+  fireConfetti(); fireConfetti();
+});
+
+// ═══════════════════════════════════════════════════════════
+// FULLSCREEN
+// ═══════════════════════════════════════════════════════════
+function toggleFS(){
+  if(!document.fullscreenElement) document.documentElement.requestFullscreen().catch(()=>{});
+  else document.exitFullscreen();
+}
+
+// ═══════════════════════════════════════════════════════════
+// SHARE MODAL
+// ═══════════════════════════════════════════════════════════
+function buildSnippet(src) {
+  return `<iframe\n  src="${src}"\n  title="Nano Nagle \u2013 The Lady of the Lantern"\n  width="100%"\n  height="600"\n  style="border:none; border-radius:6px; box-shadow:0 4px 24px rgba(0,0,0,0.3);"\n  allowfullscreen\n></iframe>`;
+}
+
+function updateSharePreview() {
+  const input = document.getElementById('share-url-input');
+  const preview = document.getElementById('share-preview');
+  const src = input.value.trim() || 'https://your-hosted-url/nano_nagle_timeline.html';
+  preview.textContent = buildSnippet(src);
+}
+
+function openShareModal() {
+  // Pre-fill with current URL if it's a real http/https URL
+  const input = document.getElementById('share-url-input');
+  if (window.location.protocol.startsWith('http')) {
+    input.value = window.location.href;
+  }
+  updateSharePreview();
+  input.addEventListener('input', updateSharePreview);
+  document.getElementById('share-modal').classList.add('visible');
+}
+
+function closeShareModal() {
+  document.getElementById('share-modal').classList.remove('visible');
+}
+
+// Close modal on backdrop click
+document.getElementById('share-modal').addEventListener('click', function(e) {
+  if (e.target === this) closeShareModal();
+});
+
+function doShareCopy() {
+  const input = document.getElementById('share-url-input');
+  const src = input.value.trim();
+  if (!src || !src.startsWith('http')) {
+    input.focus();
+    input.style.borderColor = '#c0392b';
+    input.placeholder = 'Please enter a valid https:// URL first';
+    setTimeout(() => { input.style.borderColor = ''; }, 2000);
+    return;
+  }
+  const snippet = buildSnippet(src);
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(snippet)
+      .then(() => { closeShareModal(); showToast('✦ Embed code copied to clipboard!'); })
+      .catch(() => fallbackCopy(snippet));
+  } else {
+    fallbackCopy(snippet);
+  }
+}
+
+function fallbackCopy(text) {
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  ta.style.cssText = 'position:fixed;opacity:0;top:0;left:0;';
+  document.body.appendChild(ta);
+  ta.focus(); ta.select();
+  try {
+    document.execCommand('copy');
+    closeShareModal();
+    showToast('✦ Embed code copied to clipboard!');
+  } catch(e) {
+    showToast('\u26a0 Could not copy \u2014 select the code above and copy manually.');
+  }
+  document.body.removeChild(ta);
+}
+
+// ═══════════════════════════════════════════════════════════
+// START
+// ═══════════════════════════════════════════════════════════
+function startJourney(){
+  const intro=document.getElementById('intro');
+  intro.style.opacity='0';
+  setTimeout(()=>{intro.style.display='none'; selectEvent(0);},800);
+}
+
+// Init
+updateUI();
+track.style.transform=`translateX(${getTargetX(0)}px)`;
+</script>
+</body>
+</html>
